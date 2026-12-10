@@ -4,10 +4,13 @@ type P = SVGProps<SVGSVGElement>;
 const base = (p: P) => ({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, ...p });
 
 export const Logo = (p: P) => (
-  <svg viewBox="0 0 64 64" {...p} aria-hidden>
-    <rect x="3" y="3" width="58" height="58" rx="16" fill="var(--text)" />
-    <rect x="21" y="12" width="9" height="40" rx="4.5" fill="var(--accent)" />
-    <rect x="35" y="12" width="9" height="40" rx="4.5" fill="var(--bg)" opacity="0.9" />
+  <svg viewBox="0 0 256 256" {...p} aria-hidden>
+    <rect width="256" height="256" rx="60" fill="#0C0D0F" />
+    <g transform="translate(36.86 36.86) scale(0.712)">
+      <polygon points="96,140 160,123 160,155 96,172" fill="#F3F0E9" />
+      <rect x="56" y="36" width="48" height="184" rx="24" fill="#FF6B4A" />
+      <rect x="152" y="36" width="48" height="184" rx="24" fill="#F3F0E9" />
+    </g>
   </svg>
 );
 

@@ -13,12 +13,15 @@ export async function shareResultCard(m: Match): Promise<string | null> {
   const x = c.getContext('2d')!;
   await document.fonts?.ready;
   x.fillStyle = '#0c0d0f'; x.fillRect(0, 0, W, H);
-  // brand stripe
-  x.fillStyle = '#ff6b4a'; roundRect(x, 96, 96, 22, 120, 11); x.fill();
-  x.fillStyle = '#f3f0e9'; roundRect(x, 132, 96, 22, 120, 11); x.globalAlpha = 0.25; x.fill(); x.globalAlpha = 1;
+  // Halfspace mark (through-pass H)
+  x.save(); x.translate(96, 96); x.scale(120 / 256, 120 / 256);
+  x.fillStyle = '#f3f0e9'; x.beginPath(); x.moveTo(96, 140); x.lineTo(160, 123); x.lineTo(160, 155); x.lineTo(96, 172); x.closePath(); x.fill();
+  x.fillStyle = '#ff6b4a'; roundRect(x, 56, 36, 48, 184, 24); x.fill();
+  x.fillStyle = '#f3f0e9'; roundRect(x, 152, 36, 48, 184, 24); x.fill();
+  x.restore();
   x.fillStyle = '#f3f0e9';
   x.font = '600 38px "Bricolage Grotesque Variable", Inter, sans-serif';
-  x.fillText('Halfspace', 180, 172);
+  x.fillText('Halfspace', 236, 172);
   x.fillStyle = '#b6b3ac';
   x.font = '500 34px "Inter Variable", sans-serif';
   x.fillText(`${m.compName}${m.round ? ' · ' + m.round : ''}`.slice(0, 52), 96, 330);
