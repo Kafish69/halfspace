@@ -1,25 +1,30 @@
 # Halfspace data pipeline + website deploy.
-# Runs on every push, every 20 minutes, and on demand. Free for public repositories.
+#
+# GitHub's cron scheduler is unreliable for new/low-traffic repos (runs can be skipped for hours),
+# so this workflow runs a LIVE LOOP: one job keeps syncing + deploying every ~8 minutes for about
+# 5.5 hours, then dispatches the next run of itself. The hourly cron is only a watchdog that
+# restarts the loop if the chain ever breaks. Free for public repositories.
 name: Sync data & deploy website
 
 on:
   push:
     branches: [main]
   schedule:
-    - cron: '*/20 * * * *'
+    - cron: '7 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
-  group: deploy
-  cancel-in-progress: false
+  group: live-loop
+  cancel-in-progress: true
 
 jobs:
-  sync-and-deploy:
+  live-loop:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
 
@@ -30,8 +35,6 @@ jobs:
 
       - run: npm ci
 
-      # Request cache + daily quota counters survive between runs, so we never
-      # re-download historical data or exceed a provider's free quota.
       - name: Restore provider cache
         uses: actions/cache@v4
         with:
@@ -42,27 +45,41 @@ jobs:
       - name: Unit tests
         run: npx vitest run
 
-      - name: Sync football data
+      - name: Sync + deploy loop
         env:
           FOOTBALL_DATA_TOKEN: ${{ secrets.FOOTBALL_DATA_TOKEN }}
           API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
           SPORTMONKS_TOKEN: ${{ secrets.SPORTMONKS_TOKEN }}
           OPENFOOTBALL_DIR: .cache/openfootball
-        run: npx tsx sync/run.ts
-
-      - name: Build website
-        env:
           HS_BASE: /${{ github.event.repository.name }}/
-        run: npx tsc --noEmit && npx vite build
-
-      - name: Publish to gh-pages
+          PUSH_URL: https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
         run: |
-          cd dist
-          touch .nojekyll
-          cp index.html 404.html
-          git init -q -b gh-pages
-          git config user.name "halfspace-bot"
-          git config user.email "halfspace-bot@users.noreply.github.com"
-          git add -A
-          git commit -q -m "Deploy $(date -u +%FT%TZ)"
-          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
+          set -u
+          START=$(date +%s)
+          LIMIT=$((330 * 60))   # stop starting new rounds after 5.5 h
+          INTERVAL=480          # aim for a fresh deploy every 8 minutes
+          npx tsc --noEmit
+          round=0
+          while :; do
+            round=$((round + 1)); t0=$(date +%s)
+            echo "::group::Round $round ($(date -u +%H:%MZ))"
+            if npx tsx sync/run.ts && npx vite build; then
+              ( cd dist && touch .nojekyll && cp index.html 404.html && rm -rf .git \
+                && git init -q -b gh-pages && git config user.name "halfspace-bot" \
+                && git config user.email "halfspace-bot@users.noreply.github.com" \
+                && git add -A && git commit -q -m "Deploy $(date -u +%FT%TZ)" \
+                && git push -q -f "$PUSH_URL" gh-pages ) || echo "::warning::publish failed in round $round"
+            else
+              echo "::warning::sync/build failed in round $round; keeping the last good deploy"
+            fi
+            echo "::endgroup::"
+            now=$(date +%s)
+            [ $((now - START)) -ge $LIMIT ] && break
+            wait=$((INTERVAL - (now - t0))); [ $wait -gt 0 ] && sleep $wait
+          done
+
+      - name: Hand over to the next loop
+        if: always() && !cancelled()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy.yml --ref main
