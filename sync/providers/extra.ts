@@ -4,7 +4,7 @@
  */
 import type { Match, MatchStatus, NewsItem, TransferItem } from '../../src/core/model';
 import { hash, prettyPerson, teamKey } from '../../src/core/util';
-import { get, QuotaError, remainingQuota } from '../http';
+import { get, isFresh, peek, QuotaError, remainingQuota } from '../http';
 import { XMLParser } from 'fast-xml-parser';
 
 // ---------------- API-Football (api-sports.io) ----------------
@@ -151,17 +151,27 @@ export const DISCOVERY_COUNTRIES = [
 export interface DiscoveredLeague { id: string; name: string; alt?: string; country: string; gender: string; season?: string; badge?: string; formed?: string; website?: string }
 
 export async function tsdbDiscovery(): Promise<{ leagues: DiscoveredLeague[]; message?: string }> {
+  // League lists change rarely: each country is refreshed weekly, at most 20 lookups per run,
+  // so the free key's rate limit is never hit and the rest of the run stays fast.
   const leagues: DiscoveredLeague[] = [];
-  let failures = 0;
+  const TTL = 7 * 86400;
+  let budget = 20, failures = 0, pending = 0;
   for (const c of DISCOVERY_COUNTRIES) {
-    try {
-      const r = await get<any>('thesportsdb', `${TS}/search_all_leagues.php?c=${encodeURIComponent(c)}&s=Soccer`, { ttl: 7 * 86400 });
-      for (const l of r.countries ?? r.leagues ?? []) {
-        leagues.push({ id: l.idLeague, name: l.strLeague, alt: l.strLeagueAlternate || undefined, country: l.strCountry || c, gender: l.strGender || 'Male', season: l.strCurrentSeason || undefined, badge: l.strBadge || undefined, formed: l.intFormedYear || undefined, website: l.strWebsite || undefined });
-      }
-    } catch { failures++; }
+    const url = `${TS}/search_all_leagues.php?c=${encodeURIComponent(c)}&s=Soccer`;
+    let r: any = null;
+    if (isFresh(url, TTL) || budget <= 0) {
+      r = peek<any>(url);
+      if (!r && budget <= 0) pending++;
+    } else {
+      budget--;
+      try { r = await get<any>('thesportsdb', url, { ttl: TTL, retries: 1 }); } catch { failures++; r = peek<any>(url); }
+    }
+    for (const l of r?.countries ?? r?.leagues ?? []) {
+      leagues.push({ id: l.idLeague, name: l.strLeague, alt: l.strLeagueAlternate || undefined, country: l.strCountry || c, gender: l.strGender || 'Male', season: l.strCurrentSeason || undefined, badge: l.strBadge || undefined, formed: l.intFormedYear || undefined, website: l.strWebsite || undefined });
+    }
   }
-  return { leagues, message: failures ? `${failures} country lookups failed (rate limit or provider error); cached copies used where present.` : undefined };
+  const notes = [failures ? `${failures} lookups failed this run` : '', pending ? `${pending} countries queued for the next runs` : ''].filter(Boolean).join('; ');
+  return { leagues, message: notes ? notes + '.' : undefined };
 }
 
 export async function tsdbDay(date: string, now: string): Promise<Match[]> {
@@ -194,7 +204,6 @@ export const FEEDS: { url: string; source: string; cats: string[] }[] = [
   { url: 'https://www.theguardian.com/football/womensfootball/rss', source: 'The Guardian', cats: ['women'] },
   { url: 'https://www.theguardian.com/football/championsleague/rss', source: 'The Guardian', cats: ['champions-league', 'europe'] },
   { url: 'https://www.theguardian.com/football/world-cup-2026/rss', source: 'The Guardian', cats: ['world-cup', 'international'] },
-  { url: 'https://www.theguardian.com/football/africa-cup-of-nations/rss', source: 'The Guardian', cats: ['africa', 'international'] },
   { url: 'https://www.theguardian.com/football/mls/rss', source: 'The Guardian', cats: ['north-america'] },
   { url: 'https://www.espn.com/espn/rss/soccer/news', source: 'ESPN', cats: ['global'] },
 ];

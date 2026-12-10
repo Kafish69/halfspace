@@ -24,7 +24,7 @@ export interface ProviderBudget {
 export const BUDGETS: Record<ProviderId, ProviderBudget> = {
   openfootball: { minGapMs: 0 },
   openligadb: { minGapMs: 250 },
-  thesportsdb: { minGapMs: 2100 }, // free key: 30 req/min
+  thesportsdb: { minGapMs: 3000 }, // free key: 30 req/min (kept well under)
   footballdata: { minGapMs: 6500 }, // free: 10 req/min
   apifootball: { minGapMs: 6500, dailyQuota: 100, reserve: 20 }, // free: 100/day, 10/min
   sportmonks: { minGapMs: 1500, dailyQuota: 2500 },
@@ -183,3 +183,16 @@ async function doGetInner<T>(provider: ProviderId, url: string, opts: FetchOpts,
 }
 
 class RetryableError extends Error {}
+
+/** True when a cached copy of url exists and is younger than ttl seconds (no request needed). */
+export function isFresh(url: string, ttl: number): boolean {
+  const f = cacheFile(url);
+  if (!existsSync(f)) return false;
+  try { return Date.now() - JSON.parse(readFileSync(f, 'utf8')).at < ttl * 1000; } catch { return false; }
+}
+/** Last cached body for url regardless of age (null if never fetched). */
+export function peek<T>(url: string): T | null {
+  const f = cacheFile(url);
+  if (!existsSync(f)) return null;
+  try { return JSON.parse(JSON.parse(readFileSync(f, 'utf8')).body) as T; } catch { return null; }
+}
