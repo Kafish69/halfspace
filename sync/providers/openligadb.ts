@@ -1,6 +1,6 @@
 /** OpenLigaDB adapter — free, keyless, community-run (api.openligadb.de). */
 import type { PlayerLeader, StandingTable } from '../../src/core/model';
-import { convert } from '../../src/core/openliga';
+import { convert, olName } from '../../src/core/openliga';
 export { convert, olStatus } from '../../src/core/openliga';
 import { prettyPerson, playerKey, teamKey } from '../../src/core/util';
 import { get } from '../http';
@@ -26,7 +26,7 @@ export async function fetchLeague(shortcut: string, compId: string, compName: st
     ? [{
         kind: 'total', source: 'openligadb', computed: false,
         rows: table.map((r, i) => ({
-          position: i + 1, team: { id: teamKey(r.teamName), name: r.teamName, crest: r.teamIconUrl || undefined },
+          position: i + 1, team: { id: teamKey(olName(r.teamName)), name: olName(r.teamName), crest: r.teamIconUrl || undefined },
           played: r.matches, won: r.won, drawn: r.draw, lost: r.lost, goalsFor: r.goals, goalsAgainst: r.opponentGoals, goalDifference: r.goalDiff, points: r.points,
         })),
       }]
