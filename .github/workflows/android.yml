@@ -27,8 +27,6 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - uses: android-actions/setup-android@v3
-
       - run: npm ci
 
       - name: Build web bundle for the app
@@ -56,7 +54,8 @@ jobs:
           HS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          yes | sdkmanager --licenses > /dev/null || true
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           ./gradlew --no-daemon assembleDebug bundleRelease assembleRelease
 
       - name: Collect outputs
