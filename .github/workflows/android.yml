@@ -1,0 +1,81 @@
+# Builds the Android app and publishes the APK on the repository's Releases page.
+name: Build Android APK
+
+on:
+  push:
+    branches: [main]
+    paths: ['src/**', 'android/**', 'public/icons/**', 'package.json', 'capacitor.config.ts', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - run: npm ci
+
+      - name: Build web bundle for the app
+        env:
+          HS_BASE: ./
+          HS_OUT: dist-app
+          VITE_DATA_BASE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/data/
+        run: npx vite build && rm -rf dist-app/data
+
+      - run: npx cap sync android
+
+      - name: Optional release keystore
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS" ]; then echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"; echo "HS_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"; fi
+
+      - name: Gradle build
+        working-directory: android
+        env:
+          HS_VERSION_CODE: ${{ github.run_number }}
+          HS_VERSION_NAME: 1.0.${{ github.run_number }}
+          HS_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          HS_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          HS_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          yes | sdkmanager --licenses > /dev/null || true
+          ./gradlew --no-daemon assembleDebug bundleRelease assembleRelease
+
+      - name: Collect outputs
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/debug/app-debug.apk out/Halfspace-debug.apk
+          cp android/app/build/outputs/bundle/release/app-release.aab out/Halfspace-release.aab
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then cp android/app/build/outputs/apk/release/app-release.apk out/Halfspace-release-signed.apk; fi
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: halfspace-android
+          path: out/*
+
+      - name: Publish to the "android-latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-latest --yes --cleanup-tag || true
+          gh release create android-latest out/* --title "Halfspace for Android (build ${{ github.run_number }})" \
+            --notes "Install **Halfspace-debug.apk** on your phone (allow installs from your browser). Built from ${{ github.sha }}. The .aab is for Google Play and must be signed with your own key." --latest

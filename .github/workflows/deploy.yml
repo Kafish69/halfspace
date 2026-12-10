@@ -1,0 +1,68 @@
+# Halfspace data pipeline + website deploy.
+# Runs on every push, every 20 minutes, and on demand. Free for public repositories.
+name: Sync data & deploy website
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '*/20 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  sync-and-deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # Request cache + daily quota counters survive between runs, so we never
+      # re-download historical data or exceed a provider's free quota.
+      - name: Restore provider cache
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: hs-cache-${{ github.run_id }}
+          restore-keys: hs-cache-
+
+      - name: Unit tests
+        run: npx vitest run
+
+      - name: Sync football data
+        env:
+          FOOTBALL_DATA_TOKEN: ${{ secrets.FOOTBALL_DATA_TOKEN }}
+          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+          SPORTMONKS_TOKEN: ${{ secrets.SPORTMONKS_TOKEN }}
+          OPENFOOTBALL_DIR: .cache/openfootball
+        run: npx tsx sync/run.ts
+
+      - name: Build website
+        env:
+          HS_BASE: /${{ github.event.repository.name }}/
+        run: npx tsc --noEmit && npx vite build
+
+      - name: Publish to gh-pages
+        run: |
+          cd dist
+          touch .nojekyll
+          cp index.html 404.html
+          git init -q -b gh-pages
+          git config user.name "halfspace-bot"
+          git config user.email "halfspace-bot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Deploy $(date -u +%FT%TZ)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
