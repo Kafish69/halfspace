@@ -6,10 +6,10 @@ const base = (p: P) => ({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentCo
 export const Logo = (p: P) => (
   <svg viewBox="0 0 256 256" {...p} aria-hidden>
     <rect width="256" height="256" rx="60" fill="#0C0D0F" />
-    <g transform="translate(36.86 36.86) scale(0.712)">
-      <polygon points="96,140 160,123 160,155 96,172" fill="#F3F0E9" />
-      <rect x="56" y="36" width="48" height="184" rx="24" fill="#FF6B4A" />
-      <rect x="152" y="36" width="48" height="184" rx="24" fill="#F3F0E9" />
+    <g transform="translate(25.6 25.6) scale(0.8)">
+      <path d="M74 43.83A100 100 0 0 0 74 212.17Z" fill="#F3F0E9" />
+      <path d="M104 30.92A100 100 0 1 1 104 225.08Z" fill="#F3F0E9" />
+      <circle cx="89" cy="96" r="12" fill="#FF6B4A" />
     </g>
   </svg>
 );

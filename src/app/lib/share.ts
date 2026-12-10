@@ -13,11 +13,10 @@ export async function shareResultCard(m: Match): Promise<string | null> {
   const x = c.getContext('2d')!;
   await document.fonts?.ready;
   x.fillStyle = '#0c0d0f'; x.fillRect(0, 0, W, H);
-  // Halfspace mark (through-pass H)
+  // Halfspace mark (the open lane)
   x.save(); x.translate(96, 96); x.scale(120 / 256, 120 / 256);
-  x.fillStyle = '#f3f0e9'; x.beginPath(); x.moveTo(96, 140); x.lineTo(160, 123); x.lineTo(160, 155); x.lineTo(96, 172); x.closePath(); x.fill();
-  x.fillStyle = '#ff6b4a'; roundRect(x, 56, 36, 48, 184, 24); x.fill();
-  x.fillStyle = '#f3f0e9'; roundRect(x, 152, 36, 48, 184, 24); x.fill();
+  x.fillStyle = '#f3f0e9'; x.fill(new Path2D('M74 43.83A100 100 0 0 0 74 212.17Z')); x.fill(new Path2D('M104 30.92A100 100 0 1 1 104 225.08Z'));
+  x.fillStyle = '#ff6b4a'; x.beginPath(); x.arc(89, 96, 12, 0, Math.PI * 2); x.fill();
   x.restore();
   x.fillStyle = '#f3f0e9';
   x.font = '600 38px "Bricolage Grotesque Variable", Inter, sans-serif';
