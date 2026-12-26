@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0c0d0f" />
+    <meta name="description" content="Halfspace — a calm, global football companion. Live scores, match centres, tables, stats, the World Cup centre, transfers and news from transparent, free data sources." />
+    <meta property="og:title" content="Halfspace — football, between the lines" />
+    <meta property="og:description" content="Live scores, stats, World Cup centre, transfers and news. Less clutter. More football." />
+    <meta property="og:image" content="icons/og.png" />
+    <link rel="icon" href="icons/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icons/icon-192.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <title>Halfspace — football, between the lines</title>
+    <script>
+      try { var p = JSON.parse(localStorage.getItem('hs:prefs') || '{}'); var t = p.theme || 'dark'; if (t === 'system') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; document.documentElement.dataset.theme = t; } catch (e) {}
+    </script>
+    <script type="module" crossorigin src="/halfspace/assets/index-WZgU-W4b.js"></script>
+    <link rel="stylesheet" crossorigin href="/halfspace/assets/index-D3hbQrVH.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>Halfspace needs JavaScript to show live football data.</noscript>
+  </body>
+</html>
